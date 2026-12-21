@@ -35,6 +35,10 @@ class Stage1PipelineFilterTest {
 		assertTrue(Stage1PipelineFilter.isCoreStage1Path("pipeline/vignette"));
 		assertTrue(Stage1PipelineFilter.isCoreStage1Path("pipeline/text"));
 		assertTrue(Stage1PipelineFilter.isCoreStage1Path("pipeline/text_grayscale"));
+		assertTrue(Stage1PipelineFilter.isCoreStage1Path("pipeline/text_see_through"));
+		assertTrue(Stage1PipelineFilter.isCoreStage1Path("pipeline/text_polygon_offset"));
+		assertTrue(Stage1PipelineFilter.isCoreStage1Path("pipeline/text_grayscale_see_through"));
+		assertTrue(Stage1PipelineFilter.isCoreStage1Path("pipeline/text_grayscale_polygon_offset"));
 	}
 
 	@Test
@@ -80,7 +84,9 @@ class Stage1PipelineFilterTest {
 			"pipeline/integrate_depth",
 			"pipeline/vignette",
 			"pipeline/text",
-			"pipeline/text_grayscale"
+			"pipeline/text_grayscale",
+			"pipeline/text_see_through",
+			"pipeline/text_polygon_offset"
 		)) {
 			assertTrue(keptPaths.contains(requiredUiPath), "Missing core Stage-1 pipeline: " + requiredUiPath);
 		}

@@ -29,8 +29,7 @@ public final class Stage1PipelineFilter {
 			|| path.equals("animate_sprite_interpolate")
 			|| path.equals("integrate_depth")
 			|| path.equals("vignette")
-			|| path.equals("text")
-			|| path.equals("text_grayscale");
+			|| path.startsWith("text");
 	}
 
 	public static List<RenderPipeline> filter(List<RenderPipeline> pipelines) {
