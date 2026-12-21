@@ -13,6 +13,7 @@
 		"issues": "https://github.com/VgamerV3/fastboot26/issues"
 	},
 	"license": "MIT",
+	"icon": "assets/fastboot26/icon.png",
 	"environment": "client",
 	"mixins": [
 		"fastboot26.mixins.json",

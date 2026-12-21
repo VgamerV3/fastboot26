@@ -1,3 +1,5 @@
+<img src="src/main/resources/assets/fastboot26/icon.png" width="96" alt="fastboot26 logo" />
+
 # FastBoot26
 
 FastBoot26 is a standalone, MIT-licensed client startup-speed optimization mod for **Minecraft 26.3** on **Fabric** (Java 25).
