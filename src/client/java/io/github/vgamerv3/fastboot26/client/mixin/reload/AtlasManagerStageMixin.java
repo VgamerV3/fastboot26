@@ -19,10 +19,10 @@ import java.util.concurrent.Executor;
 /**
  * During Stage-1 boot, stitches {@link AtlasIds#GUI} normally and returns a valid
  * 16x16 {@code MissingTextureAtlasSprite} stub for the remaining 11 world atlases.
- * Priority 900 keeps this outer to downstream atlas reuse caches so stub atlases
- * are never cached across reloads.
+ * Priority 1500 makes this {@code @WrapMethod} outer to default-priority (1000)
+ * atlas reuse caches so Stage-1 stub atlases are never cached across reloads.
  */
-@Mixin(value = AtlasManager.AtlasEntry.class, priority = 900)
+@Mixin(value = AtlasManager.AtlasEntry.class, priority = 1500)
 public abstract class AtlasManagerStageMixin {
 	@Shadow @Final private TextureAtlas atlas;
 	@Shadow @Final private AtlasManager.AtlasConfig config;

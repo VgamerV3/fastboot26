@@ -67,8 +67,33 @@ public abstract class MinecraftStageLifecycleMixin {
 		@Coerce Object cookie,
 		CallbackInfoReturnable<CompletableFuture<Void>> cir
 	) {
-		if (FastBootReloadStage.isStage1Active()) {
+		if (isErrorRecovery) {
+			FastBootReloadStage.beginErrorRecoveryReload();
+			return;
+		}
+		if (!FastBootReloadStage.isStage2Ready()) {
 			FastBootReloadStage.beginStage2Reload();
+		}
+	}
+
+	@Inject(
+		method = "reloadResourcePacks(ZLnet/minecraft/client/GameLoadCookie;)Ljava/util/concurrent/CompletableFuture;",
+		at = @At("RETURN")
+	)
+	private void fastboot26$attachStage2ReloadCompletion(
+		boolean isErrorRecovery,
+		@Coerce Object cookie,
+		CallbackInfoReturnable<CompletableFuture<Void>> cir
+	) {
+		if (!FastBootReloadStage.isStage2Ready() && FastBootReloadStage.isPromotionPending()) {
+			FastBootReloadStage.attachReloadCompletion(cir.getReturnValue());
+		}
+	}
+
+	@Inject(method = "abortResourcePackRecovery", at = @At("HEAD"))
+	private void fastboot26$unblockPromotionOnRecoveryAbort(CallbackInfo ci) {
+		if (!FastBootReloadStage.isStage2Ready()) {
+			FastBootReloadStage.completeStage2Exceptionally(null);
 		}
 	}
 }

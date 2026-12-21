@@ -6,10 +6,13 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.audio.Library;
 import com.mojang.blaze3d.audio.Listener;
 import io.github.vgamerv3.fastboot26.prelaunch.FastBootEarlyConfig;
+import net.minecraft.client.Camera;
 import net.minecraft.client.Options;
 import net.minecraft.client.resources.sounds.Sound;
+import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.sounds.SoundBufferLibrary;
 import net.minecraft.client.sounds.SoundEngine;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Util;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -60,8 +63,56 @@ public abstract class SoundEngineFastReloadMixin {
 
 	@Inject(method = "tick", at = @At("HEAD"), cancellable = true)
 	private void fastboot26$skipTickWhileAsyncInitRuns(boolean isGamePaused, CallbackInfo ci) {
-		CompletableFuture<Void> initFuture = this.fastboot26$asyncInitFuture;
-		if (initFuture != null && !initFuture.isDone()) {
+		if (this.fastboot26$isAsyncInitRunning()) {
+			ci.cancel();
+		}
+	}
+
+	@Inject(method = "play", at = @At("HEAD"), cancellable = true)
+	private void fastboot26$skipPlayWhileAsyncInitRuns(
+		SoundInstance sound,
+		CallbackInfoReturnable<SoundEngine.PlayResult> cir
+	) {
+		if (this.fastboot26$isAsyncInitRunning()) {
+			cir.setReturnValue(SoundEngine.PlayResult.NOT_STARTED);
+		}
+	}
+
+	@Inject(method = "playDelayed", at = @At("HEAD"), cancellable = true)
+	private void fastboot26$skipPlayDelayedWhileAsyncInitRuns(
+		SoundInstance sound,
+		int delay,
+		CallbackInfo ci
+	) {
+		if (this.fastboot26$isAsyncInitRunning()) {
+			ci.cancel();
+		}
+	}
+
+	@Inject(method = "refreshCategoryVolume", at = @At("HEAD"), cancellable = true)
+	private void fastboot26$skipRefreshVolumeWhileAsyncInitRuns(SoundSource source, CallbackInfo ci) {
+		if (this.fastboot26$isAsyncInitRunning()) {
+			ci.cancel();
+		}
+	}
+
+	@Inject(method = "updateSource", at = @At("HEAD"), cancellable = true)
+	private void fastboot26$skipUpdateSourceWhileAsyncInitRuns(Camera camera, CallbackInfo ci) {
+		if (this.fastboot26$isAsyncInitRunning()) {
+			ci.cancel();
+		}
+	}
+
+	@Inject(method = "stopAll", at = @At("HEAD"), cancellable = true)
+	private void fastboot26$skipStopAllWhileAsyncInitRuns(CallbackInfo ci) {
+		if (this.fastboot26$isAsyncInitRunning()) {
+			ci.cancel();
+		}
+	}
+
+	@Inject(method = "requestPreload", at = @At("HEAD"), cancellable = true)
+	private void fastboot26$skipPreloadQueueRaceWhileAsyncInitRuns(Sound sound, CallbackInfo ci) {
+		if (this.fastboot26$isAsyncInitRunning()) {
 			ci.cancel();
 		}
 	}
@@ -74,6 +125,12 @@ public abstract class SoundEngineFastReloadMixin {
 	@Inject(method = "emergencyShutdown", at = @At("HEAD"))
 	private void fastboot26$awaitAsyncInitBeforeEmergencyShutdown(CallbackInfo ci) {
 		this.fastboot26$awaitAsyncInit();
+	}
+
+	@Unique
+	private boolean fastboot26$isAsyncInitRunning() {
+		CompletableFuture<Void> initFuture = this.fastboot26$asyncInitFuture;
+		return initFuture != null && !initFuture.isDone();
 	}
 
 	@WrapMethod(method = "loadLibrary")

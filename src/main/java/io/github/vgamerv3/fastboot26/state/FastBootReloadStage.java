@@ -66,27 +66,65 @@ public final class FastBootReloadStage {
 	}
 
 	/**
+	 * True once a Stage-2 promotion has been requested (either queued while Stage-1
+	 * boot is finishing or actively running as a Stage-2 reload).
+	 */
+	public static boolean isPromotionPending() {
+		Stage cur = STAGE.get();
+		return cur == Stage.PROMOTING_TO_STAGE2
+			|| (cur == Stage.BOOT_STAGE1 && PROMOTION_QUEUED_DURING_BOOT.get());
+	}
+
+	/**
 	 * Marks that an upcoming reload (for example a server resource pack push or manual
 	 * reload) must run as a full Stage-2 reload rather than Stage-1.
+	 *
+	 * <p>If Stage-1 boot is still executing, keeps {@link Stage#BOOT_STAGE1} intact until
+	 * the in-flight Stage-1 reload finishes so listeners never observe a split-brain reload,
+	 * and queues promotion so {@link #onResourceReloadFinished()} transitions directly into
+	 * {@link Stage#PROMOTING_TO_STAGE2}.
 	 */
 	public static boolean beginStage2Reload() {
 		while (true) {
 			Stage cur = STAGE.get();
-			if (cur == Stage.STAGE2_READY) {
-				return false;
-			}
-			if (cur == Stage.PROMOTING_TO_STAGE2) {
+			if (cur == Stage.STAGE2_READY || cur == Stage.PROMOTING_TO_STAGE2) {
 				return false;
 			}
 			if (cur == Stage.BOOT_STAGE1) {
-				PROMOTION_QUEUED_DURING_BOOT.set(true);
-				if (STAGE.compareAndSet(cur, Stage.PROMOTING_TO_STAGE2)) {
-					return true;
+				if (PROMOTION_QUEUED_DURING_BOOT.compareAndSet(false, true)) {
+					if (STAGE.get() == Stage.BOOT_STAGE1) {
+						return true;
+					}
+					// Stage advanced concurrently; clear flag and re-evaluate.
+					PROMOTION_QUEUED_DURING_BOOT.set(false);
+					continue;
 				}
-				continue;
+				return false;
 			}
 			if (STAGE.compareAndSet(cur, Stage.PROMOTING_TO_STAGE2)) {
 				return true;
+			}
+		}
+	}
+
+	/**
+	 * Marks that vanilla error recovery is immediately starting a replacement reload.
+	 * Exits {@link Stage#BOOT_STAGE1} so the recovery reload runs with full Stage-2 assets
+	 * without prematurely marking {@link Stage#STAGE2_READY} before recovery completes.
+	 */
+	public static void beginErrorRecoveryReload() {
+		while (true) {
+			Stage cur = STAGE.get();
+			if (cur == Stage.STAGE2_READY) {
+				PROMOTION_QUEUED_DURING_BOOT.set(false);
+				return;
+			}
+			PROMOTION_QUEUED_DURING_BOOT.set(false);
+			if (cur == Stage.PROMOTING_TO_STAGE2) {
+				return;
+			}
+			if (STAGE.compareAndSet(cur, Stage.PROMOTING_TO_STAGE2)) {
+				return;
 			}
 		}
 	}
@@ -116,7 +154,10 @@ public final class FastBootReloadStage {
 	}
 
 	public static void attachReloadCompletion(CompletableFuture<Void> reloadFuture) {
-		CompletableFuture<Void> barrier = getOrCreatePromotionFuture();
+		if (STAGE.get() == Stage.STAGE2_READY) {
+			return;
+		}
+		getOrCreatePromotionFuture();
 		if (reloadFuture == null) {
 			completeStage2();
 			return;
@@ -137,15 +178,23 @@ public final class FastBootReloadStage {
 		while (true) {
 			Stage cur = STAGE.get();
 			if (cur == Stage.BOOT_STAGE1) {
+				if (PROMOTION_QUEUED_DURING_BOOT.compareAndSet(true, false)) {
+					// Initial Stage-1 boot reload finished while a Stage-2 promotion was
+					// already queued; advance to PROMOTING_TO_STAGE2 so the pending reload
+					// runs as a full Stage-2 reload and keep promotion waiters blocked.
+					if (STAGE.compareAndSet(Stage.BOOT_STAGE1, Stage.PROMOTING_TO_STAGE2)) {
+						return;
+					}
+					continue;
+				}
 				if (STAGE.compareAndSet(Stage.BOOT_STAGE1, Stage.STAGE1_ACTIVE)) {
+					// Re-check in case beginStage2Reload() raced with our CAS.
+					if (PROMOTION_QUEUED_DURING_BOOT.compareAndSet(true, false)) {
+						STAGE.compareAndSet(Stage.STAGE1_ACTIVE, Stage.PROMOTING_TO_STAGE2);
+					}
 					return;
 				}
 			} else if (cur == Stage.PROMOTING_TO_STAGE2) {
-				if (PROMOTION_QUEUED_DURING_BOOT.compareAndSet(true, false)) {
-					// Initial boot reload finished while a promotion was already queued;
-					// keep PROMOTING_TO_STAGE2 until the full Stage-2 reload finishes.
-					return;
-				}
 				completeStage2();
 				return;
 			} else {

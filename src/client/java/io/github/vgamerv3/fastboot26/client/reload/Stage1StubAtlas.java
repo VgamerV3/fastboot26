@@ -6,6 +6,7 @@ import net.minecraft.client.renderer.texture.SpriteLoader;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.resources.Identifier;
 
+import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
@@ -22,10 +23,8 @@ public final class Stage1StubAtlas {
 		int width = contents.width();
 		int height = contents.height();
 		TextureAtlasSprite missing = new StubSprite(atlasLocation, contents, width, height);
-		Map<Identifier, TextureAtlasSprite> regions = Map.of(
-			MissingTextureAtlasSprite.getLocation(),
-			missing
-		);
+		Map<Identifier, TextureAtlasSprite> regions = new HashMap<>();
+		regions.put(MissingTextureAtlasSprite.getLocation(), missing);
 		return new SpriteLoader.Preparations(
 			width,
 			height,

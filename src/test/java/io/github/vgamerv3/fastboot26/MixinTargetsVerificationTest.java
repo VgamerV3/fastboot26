@@ -39,6 +39,40 @@ class MixinTargetsVerificationTest {
 		assertEqualsAtLeast(20, checkedMixins);
 	}
 
+	@Test
+	void verifiesOuterWrapperMixinsUsePriorityAboveDefault1000() throws IOException {
+		ClassLoader cl = MixinTargetsVerificationTest.class.getClassLoader();
+		for (String outerMixin : List.of(
+			"io.github.vgamerv3.fastboot26.client.mixin.reload.AtlasManagerStageMixin",
+			"io.github.vgamerv3.fastboot26.client.mixin.reload.ModelManagerStageMixin",
+			"io.github.vgamerv3.fastboot26.client.mixin.reload.DownloadedPackSourceBarrierMixin",
+			"io.github.vgamerv3.fastboot26.client.mixin.font.UnihexLazyDefinitionMixin",
+			"io.github.vgamerv3.fastboot26.client.mixin.font.FontSetLazyUnihexMixin"
+		)) {
+			ClassNode mixinNode = readClass(cl, outerMixin.replace('.', '/'));
+			assertNotNull(mixinNode, "Missing mixin class: " + outerMixin);
+			AnnotationNode mixinAnn = findAnnotation(mixinNode.invisibleAnnotations, "Lorg/spongepowered/asm/mixin/Mixin;");
+			assertNotNull(mixinAnn, "Missing @Mixin on " + outerMixin);
+			int priority = getIntValue(mixinAnn, "priority", 1000);
+			assertTrue(
+				priority > 1000,
+				outerMixin + " must have priority > 1000 so @WrapMethod/@WrapOperation stays outer to default-priority caches (got " + priority + ")"
+			);
+		}
+	}
+
+	private static int getIntValue(AnnotationNode ann, String key, int fallback) {
+		if (ann.values == null) {
+			return fallback;
+		}
+		for (int i = 0; i < ann.values.size(); i += 2) {
+			if (key.equals(ann.values.get(i)) && ann.values.get(i + 1) instanceof Integer value) {
+				return value;
+			}
+		}
+		return fallback;
+	}
+
 	private static void assertEqualsAtLeast(int expectedMin, int actual) {
 		assertTrue(actual >= expectedMin, "Expected at least " + expectedMin + " mixins verified, got " + actual);
 	}

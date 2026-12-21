@@ -5,19 +5,26 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import io.github.vgamerv3.fastboot26.state.FastBootReloadStage;
 import net.minecraft.client.color.block.BlockColors;
 import net.minecraft.client.renderer.block.FluidModel;
+import net.minecraft.client.renderer.block.dispatch.BlockStateModel;
 import net.minecraft.client.renderer.block.model.BlockModel;
 import net.minecraft.client.resources.model.BlockStateModelLoader;
 import net.minecraft.client.resources.model.ClientItemInfoLoader;
 import net.minecraft.client.resources.model.ModelManager;
 import net.minecraft.client.resources.model.UnbakedModel;
 import net.minecraft.client.resources.model.sprite.MaterialBaker;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluid;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
@@ -25,9 +32,10 @@ import java.util.concurrent.Executor;
 /**
  * Skips parsing block, item, and blockstate model JSONs during Stage-1 boot and
  * returns valid empty maps so {@link ModelManager} finishes cleanly with only
- * {@code MissingModels} baked.
+ * {@code MissingModels} baked. Priority 1500 keeps Stage-1 short-circuits outer
+ * to default-priority (1000) model loading wrappers.
  */
-@Mixin(value = ModelManager.class, priority = 900)
+@Mixin(value = ModelManager.class, priority = 1500)
 public abstract class ModelManagerStageMixin {
 	@WrapOperation(
 		method = "reload",
@@ -42,7 +50,7 @@ public abstract class ModelManagerStageMixin {
 		Operation<CompletableFuture<Map<Identifier, UnbakedModel>>> original
 	) {
 		if (FastBootReloadStage.isStage1Reloading()) {
-			return CompletableFuture.completedFuture(Map.of());
+			return CompletableFuture.completedFuture(new HashMap<>());
 		}
 		return original.call(manager, executor);
 	}
@@ -60,7 +68,7 @@ public abstract class ModelManagerStageMixin {
 		Operation<CompletableFuture<BlockStateModelLoader.LoadedModels>> original
 	) {
 		if (FastBootReloadStage.isStage1Reloading()) {
-			return CompletableFuture.completedFuture(new BlockStateModelLoader.LoadedModels(Map.of()));
+			return CompletableFuture.completedFuture(new BlockStateModelLoader.LoadedModels(new HashMap<>()));
 		}
 		return original.call(manager, executor);
 	}
@@ -78,7 +86,7 @@ public abstract class ModelManagerStageMixin {
 		Operation<CompletableFuture<ClientItemInfoLoader.LoadedClientInfos>> original
 	) {
 		if (FastBootReloadStage.isStage1Reloading()) {
-			return CompletableFuture.completedFuture(new ClientItemInfoLoader.LoadedClientInfos(Map.of()));
+			return CompletableFuture.completedFuture(new ClientItemInfoLoader.LoadedClientInfos(new HashMap<>()));
 		}
 		return original.call(manager, executor);
 	}
@@ -95,7 +103,7 @@ public abstract class ModelManagerStageMixin {
 		Operation<Map<BlockState, BlockModel.Unbaked>> original
 	) {
 		if (FastBootReloadStage.isStage1Reloading()) {
-			return Map.of();
+			return new HashMap<>();
 		}
 		return original.call(blockColors);
 	}
@@ -112,8 +120,26 @@ public abstract class ModelManagerStageMixin {
 		Operation<Map<Fluid, FluidModel>> original
 	) {
 		if (FastBootReloadStage.isStage1Reloading()) {
-			return Map.of();
+			return new HashMap<>();
 		}
 		return original.call(materialBaker);
+	}
+
+	@Inject(method = "createBlockStateToModelDispatch", at = @At("HEAD"), cancellable = true)
+	private static void fastboot26$safeStage1Dispatch(
+		Map<BlockState, BlockStateModel> models,
+		BlockStateModel missingModel,
+		CallbackInfoReturnable<Map<BlockState, BlockStateModel>> cir
+	) {
+		if (!FastBootReloadStage.isStage1Reloading()) {
+			return;
+		}
+		Map<BlockState, BlockStateModel> result = new IdentityHashMap<>(models);
+		for (Block block : BuiltInRegistries.BLOCK) {
+			for (BlockState state : block.getStateDefinition().getPossibleStates()) {
+				result.putIfAbsent(state, missingModel);
+			}
+		}
+		cir.setReturnValue(result);
 	}
 }

@@ -24,8 +24,10 @@ public final class Stage1PipelineFilter {
 		return path.startsWith("gui")
 			|| path.equals("mojang_logo")
 			|| path.equals("panorama")
-			|| path.startsWith("blit")
+			|| path.equals("blit_depth")
 			|| path.endsWith("_blit")
+			|| path.equals("animate_sprite_interpolate")
+			|| path.equals("integrate_depth")
 			|| path.equals("vignette")
 			|| path.equals("text")
 			|| path.equals("text_grayscale");

@@ -10,6 +10,7 @@ import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
 import net.minecraft.util.profiling.ProfilerFiller;
 import org.spongepowered.asm.mixin.Mixin;
 
+import java.util.HashMap;
 import java.util.Map;
 
 /**
@@ -24,7 +25,7 @@ public abstract class EquipmentAssetManagerStageMixin<T> {
 		Operation<Map<Identifier, T>> original
 	) {
 		if (((Object) this instanceof EquipmentAssetManager) && FastBootReloadStage.isStage1Reloading()) {
-			return Map.of();
+			return new HashMap<>();
 		}
 		return original.call(resourceManager, profiler);
 	}

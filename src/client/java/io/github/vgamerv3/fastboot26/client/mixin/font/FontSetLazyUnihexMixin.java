@@ -1,5 +1,7 @@
 package io.github.vgamerv3.fastboot26.client.mixin.font;
 
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.mojang.blaze3d.font.GlyphProvider;
 import io.github.vgamerv3.fastboot26.client.font.LazyUnihexGlyphProvider;
 import net.minecraft.client.gui.font.FontOption;
@@ -7,9 +9,6 @@ import net.minecraft.client.gui.font.FontSet;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
-import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
@@ -20,26 +19,31 @@ import java.util.Set;
  * Ensures any {@link LazyUnihexGlyphProvider} matching the active {@link FontOption}
  * filter stays present in {@code activeProviders} in its original priority order
  * even though it reports an empty initial supported-glyph set to stay lazy.
+ * Priority 1500 {@code @WrapMethod} runs outer to default-priority (1000) preselected
+ * font reload wrappers so lazy Unihex providers are retained even when vanilla
+ * {@code FontSet.reload} is bypassed.
  */
-@Mixin(value = FontSet.class, priority = 1100)
+@Mixin(value = FontSet.class, priority = 1500)
 public abstract class FontSetLazyUnihexMixin {
 	@Shadow private List<GlyphProvider.Conditional> allProviders;
 	@Shadow private List<GlyphProvider> activeProviders;
 
-	@Inject(method = "reload(Ljava/util/List;Ljava/util/Set;)V", at = @At("TAIL"))
+	@WrapMethod(method = "reload(Ljava/util/List;Ljava/util/Set;)V")
 	private void fastboot26$retainLazyUnihexAfterFullReload(
 		List<GlyphProvider.Conditional> providers,
 		Set<FontOption> options,
-		CallbackInfo ci
+		Operation<Void> original
 	) {
+		original.call(providers, options);
 		this.fastboot26$ensureLazyUnihexActive(options);
 	}
 
-	@Inject(method = "reload(Ljava/util/Set;)V", at = @At("TAIL"))
+	@WrapMethod(method = "reload(Ljava/util/Set;)V")
 	private void fastboot26$retainLazyUnihexAfterOptionReload(
 		Set<FontOption> options,
-		CallbackInfo ci
+		Operation<Void> original
 	) {
+		original.call(options);
 		this.fastboot26$ensureLazyUnihexActive(options);
 	}
 

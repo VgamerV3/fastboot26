@@ -16,10 +16,11 @@ import java.io.IOException;
 
 /**
  * Defers reading and parsing Unihex zip archives until a codepoint lookup actually
- * misses earlier bitmap font providers. Runs at priority 900 so downstream Unihex
- * caches remain compatible when the provider is eventually realized.
+ * misses earlier bitmap font providers. Priority 1500 makes this {@code @WrapMethod}
+ * outer to default-priority (1000) Unihex caches so downstream caches never store a
+ * {@link LazyUnihexGlyphProvider} wrapper that gets closed on resource reload.
  */
-@Mixin(value = UnihexProvider.Definition.class, priority = 900)
+@Mixin(value = UnihexProvider.Definition.class, priority = 1500)
 public abstract class UnihexLazyDefinitionMixin {
 	@Shadow @Final private Identifier hexFile;
 

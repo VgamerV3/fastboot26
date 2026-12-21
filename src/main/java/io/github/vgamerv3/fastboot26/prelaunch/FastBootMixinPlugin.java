@@ -8,9 +8,8 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Early Mixin config plugin that loads {@link FastBootEarlyConfig}, optionally
- * initializes {@link FastZipPackageIndex}, and gates each optimization mixin by
- * its corresponding configuration toggle.
+ * Early Mixin config plugin that loads {@link FastBootEarlyConfig} and gates
+ * each optimization mixin by its corresponding configuration toggle.
  */
 public final class FastBootMixinPlugin implements IMixinConfigPlugin {
 	private FastBootEarlyConfig config;
@@ -18,9 +17,6 @@ public final class FastBootMixinPlugin implements IMixinConfigPlugin {
 	@Override
 	public void onLoad(String mixinPackage) {
 		this.config = FastBootEarlyConfig.get();
-		if (this.config.fastZipIndex()) {
-			FastZipPackageIndex.tryInitializeForClassLoader(FastBootMixinPlugin.class.getClassLoader());
-		}
 	}
 
 	@Override

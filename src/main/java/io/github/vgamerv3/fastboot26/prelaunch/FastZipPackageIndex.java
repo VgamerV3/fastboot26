@@ -16,6 +16,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
@@ -29,12 +30,11 @@ public final class FastZipPackageIndex implements AutoCloseable {
 
 	private final List<ZipFile> openZips;
 	private final Map<String, ZipFile[]> packageIndex;
-	private final boolean closed;
+	private final AtomicBoolean closed = new AtomicBoolean(false);
 
 	private FastZipPackageIndex(List<ZipFile> openZips, Map<String, ZipFile[]> packageIndex) {
 		this.openZips = openZips;
 		this.packageIndex = packageIndex;
-		this.closed = false;
 	}
 
 	public static FastZipPackageIndex getShared() {
@@ -168,7 +168,7 @@ public final class FastZipPackageIndex implements AutoCloseable {
 
 	@Override
 	public void close() {
-		if (this.closed) {
+		if (!this.closed.compareAndSet(false, true)) {
 			return;
 		}
 		for (ZipFile zip : this.openZips) {

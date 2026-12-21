@@ -42,7 +42,9 @@ public abstract class ClientConfigurationBarrierMixin extends ClientCommonPacket
 		ci.cancel();
 		Stage2PromotionController.ensureStage2(this.minecraft, "server configuration finish")
 			.thenRunAsync(() -> {
-				if (this.connection != null && this.connection.isConnected()) {
+				if (this.connection != null
+					&& this.connection.isConnected()
+					&& this.connection.getPacketListener() == (Object) this) {
 					((ClientConfigurationPacketListenerImpl) (Object) this).handleConfigurationFinished(packet);
 				}
 			}, this.minecraft);
