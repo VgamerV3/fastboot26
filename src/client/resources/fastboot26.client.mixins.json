@@ -1,0 +1,37 @@
+{
+	"required": true,
+	"package": "io.github.vgamerv3.fastboot26.client.mixin",
+	"plugin": "io.github.vgamerv3.fastboot26.prelaunch.FastBootMixinPlugin",
+	"compatibilityLevel": "JAVA_21",
+	"client": [
+		"boot.NativeLibrariesBootstrapMixin",
+		"boot.MainCrashPreloadMixin",
+		"gfx.MinecraftVulkanProbeMixin",
+		"gfx.GlDeviceDummyWindowMixin",
+		"audio.SoundEngineFastReloadMixin",
+		"font.UnihexLazyDefinitionMixin",
+		"font.FontSetLazyUnihexMixin",
+		"font.FontManagerWarmupMixin",
+		"reload.AtlasManagerStageMixin",
+		"reload.ModelManagerStageMixin",
+		"reload.EntityModelSetStageMixin",
+		"reload.ShaderManagerStageMixin",
+		"reload.ParticleResourcesStageMixin",
+		"reload.EquipmentAssetManagerStageMixin",
+		"reload.PalettedTextureManagerStageMixin",
+		"reload.EntityRenderDispatcherStageMixin",
+		"reload.BlockEntityRenderDispatcherStageMixin",
+		"reload.MinecraftStageLifecycleMixin",
+		"reload.DownloadedPackSourceBarrierMixin",
+		"reload.ClientConfigurationBarrierMixin",
+		"reload.SelectWorldScreenBarrierMixin",
+		"reload.WorldOpenFlowsBarrierMixin",
+		"reload.ItemModelResolverBarrierMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	},
+	"overwrites": {
+		"requireAnnotations": true
+	}
+}

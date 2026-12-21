@@ -1,0 +1,18 @@
+{
+	"required": true,
+	"package": "io.github.vgamerv3.fastboot26.mixin",
+	"plugin": "io.github.vgamerv3.fastboot26.prelaunch.FastBootMixinPlugin",
+	"compatibilityLevel": "JAVA_21",
+	"mixins": [
+		"boot.WallBlockShapesMixin",
+		"boot.CrossCollisionShapesMixin",
+		"boot.BlockStateInitCacheMixin",
+		"boot.BootstrapCleanupMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	},
+	"overwrites": {
+		"requireAnnotations": true
+	}
+}

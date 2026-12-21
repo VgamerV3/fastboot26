@@ -1,0 +1,30 @@
+{
+	"schemaVersion": 1,
+	"id": "fastboot26",
+	"version": "${version}",
+	"name": "FastBoot26",
+	"description": "Zero-breakage startup speed optimizations for Minecraft 26.3 on Fabric.",
+	"authors": [
+		"VgamerV3"
+	],
+	"contact": {
+		"homepage": "https://github.com/VgamerV3/fastboot26",
+		"sources": "https://github.com/VgamerV3/fastboot26",
+		"issues": "https://github.com/VgamerV3/fastboot26/issues"
+	},
+	"license": "MIT",
+	"environment": "client",
+	"mixins": [
+		"fastboot26.mixins.json",
+		{
+			"config": "fastboot26.client.mixins.json",
+			"environment": "client"
+		}
+	],
+	"accessWidener": "fastboot26.accesswidener",
+	"depends": {
+		"fabricloader": ">=0.19.5",
+		"minecraft": "~26.3",
+		"java": ">=25"
+	}
+}
