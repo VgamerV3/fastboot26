@@ -11,6 +11,7 @@ import net.minecraft.server.packs.resources.ResourceManager;
 import org.slf4j.Logger;
 
 import java.io.IOException;
+import java.util.function.Supplier;
 
 /**
  * Defers reading and parsing {@code unifont.zip} until a codepoint lookup actually
@@ -27,9 +28,10 @@ public final class LazyUnihexGlyphProvider implements GlyphProvider {
 	private final Identifier hexFile;
 	private final ResourceManager initialResourceManager;
 	private final Loader loader;
+	private final Supplier<ResourceManager> activeManagerSupplier;
 
 	private volatile GlyphProvider delegate;
-	private volatile boolean failed;
+	private volatile ResourceManager lastFailedManager;
 	private volatile boolean closed;
 
 	public LazyUnihexGlyphProvider(
@@ -37,9 +39,19 @@ public final class LazyUnihexGlyphProvider implements GlyphProvider {
 		ResourceManager initialResourceManager,
 		Loader loader
 	) {
+		this(hexFile, initialResourceManager, loader, LazyUnihexGlyphProvider::activeMinecraftResourceManager);
+	}
+
+	LazyUnihexGlyphProvider(
+		Identifier hexFile,
+		ResourceManager initialResourceManager,
+		Loader loader,
+		Supplier<ResourceManager> activeManagerSupplier
+	) {
 		this.hexFile = hexFile;
 		this.initialResourceManager = initialResourceManager;
 		this.loader = loader;
+		this.activeManagerSupplier = activeManagerSupplier != null ? activeManagerSupplier : () -> null;
 	}
 
 	@Override
@@ -60,43 +72,70 @@ public final class LazyUnihexGlyphProvider implements GlyphProvider {
 
 	private GlyphProvider ensureLoaded() {
 		GlyphProvider current = this.delegate;
-		if (current != null || this.failed || this.closed) {
+		if (current != null || this.closed) {
 			return current;
+		}
+		ResourceManager activeManager = this.safeActiveResourceManager();
+		if (this.lastFailedManager != null && (activeManager == null || activeManager == this.lastFailedManager)) {
+			return null;
 		}
 		synchronized (this) {
 			current = this.delegate;
-			if (current != null || this.failed || this.closed) {
+			if (current != null || this.closed) {
 				return current;
 			}
+			activeManager = this.safeActiveResourceManager();
+			if (this.lastFailedManager != null && (activeManager == null || activeManager == this.lastFailedManager)) {
+				return null;
+			}
 			try {
-				current = this.loadWithFallback();
+				current = this.loadWithFallback(activeManager);
 				this.delegate = current;
+				this.lastFailedManager = null;
 				return current;
 			} catch (Throwable error) {
-				this.failed = true;
+				// Record the failing ResourceManager so we do not spam retries on the same broken manager,
+				// while still recovering cleanly if Minecraft installs a fresh ResourceManager after reload.
+				this.lastFailedManager = activeManager != null ? activeManager : this.initialResourceManager;
 				LOGGER.warn("FastBoot26: failed to lazily load Unihex font {}", this.hexFile, error);
 				return null;
 			}
 		}
 	}
 
-	private GlyphProvider loadWithFallback() throws IOException {
-		IOException firstFailure = null;
-		if (this.initialResourceManager != null) {
+	private GlyphProvider loadWithFallback(ResourceManager activeManager) throws IOException {
+		Throwable firstFailure = null;
+		if (this.lastFailedManager == null && this.initialResourceManager != null) {
 			try {
 				return this.loader.load(this.initialResourceManager);
-			} catch (IOException ex) {
+			} catch (Exception ex) {
+				// Catch RuntimeException as well (e.g. UncheckedIOException / closed zip filesystem mid-reload).
 				firstFailure = ex;
 			}
 		}
-		Minecraft mc = Minecraft.getInstance();
-		if (mc != null && mc.getResourceManager() != null && mc.getResourceManager() != this.initialResourceManager) {
-			return this.loader.load(mc.getResourceManager());
+		if (activeManager != null && activeManager != this.initialResourceManager) {
+			return this.loader.load(activeManager);
+		}
+		if (firstFailure instanceof IOException io) {
+			throw io;
 		}
 		if (firstFailure != null) {
-			throw firstFailure;
+			throw new IOException("Initial lazy Unihex load failed: " + this.hexFile, firstFailure);
 		}
 		throw new IOException("No ResourceManager available for lazy Unihex load: " + this.hexFile);
+	}
+
+	private ResourceManager safeActiveResourceManager() {
+		try {
+			return this.activeManagerSupplier.get();
+		} catch (Throwable ignored) {
+			return null;
+		}
+	}
+
+	private static ResourceManager activeMinecraftResourceManager() {
+		Minecraft mc = Minecraft.getInstance();
+		return mc != null ? mc.getResourceManager() : null;
 	}
 
 	@Override
